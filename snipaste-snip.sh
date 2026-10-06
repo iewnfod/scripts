@@ -17,12 +17,34 @@ set -euo pipefail
 
 # 找到 Snipaste 进程对应的 DBus 连接名 (可能有多个连接, 取注册了 StatusNotifierItem 的那个)
 SNI_CONN=""
-for conn in $(busctl --user list --no-legend 2>/dev/null | awk '$3 == "Snipaste" {print $1}'); do
-    if busctl --user tree "$conn" 2>/dev/null | grep -q "StatusNotifierItem"; then
-        SNI_CONN="$conn"
-        break
+find_sni() {
+    for conn in $(busctl --user list --no-legend 2>/dev/null | awk '$3 == "Snipaste" {print $1}'); do
+        if busctl --user tree "$conn" 2>/dev/null | grep -q "StatusNotifierItem"; then
+            printf '%s' "$conn"
+            return 0
+        fi
+    done
+    return 1
+}
+
+# Snipaste 运行日久偶发把托盘项 (StatusNotifierItem) 弄丢 (进程和 DBus 连接还在但对象没了)。
+# 兜底: 找不到托盘项 -> 没在跑就直接启动, 在跑则重启, 然后等托盘项注册。
+SNI_CONN="$(find_sni || true)"
+if [[ -z "$SNI_CONN" ]]; then
+    if pgrep -x Snipaste >/dev/null 2>&1; then
+        echo "Snipaste 托盘项丢失, 自动重启 Snipaste..." >&2
+        pkill -x Snipaste 2>/dev/null || true
+        for _ in $(seq 1 20); do pgrep -x Snipaste >/dev/null 2>&1 || break; sleep 0.5; done
+    else
+        echo "Snipaste 未运行, 自动启动..." >&2
     fi
-done
+    setsid /opt/snipaste/bin/Snipaste >/dev/null 2>&1 </dev/null &
+    for _ in $(seq 1 30); do
+        SNI_CONN="$(find_sni || true)"
+        [[ -n "$SNI_CONN" ]] && break
+        sleep 0.5
+    done
+fi
 
 if [[ -z "$SNI_CONN" ]]; then
     echo "Snipaste 未运行或托盘项未注册" >&2

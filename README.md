@@ -11,36 +11,48 @@
 | [`1p-quick-access.sh`](./1p-quick-access.sh) | 打开 1Password Quick Access 面板 |
 | [`flameshot.sh`](./flameshot.sh) | 启动 Flameshot 区域截图 |
 | [`snipaste-snip.sh`](./snipaste-snip.sh) | 通过 DBus 托盘项触发 Snipaste 截图（Snipaste 无 CLI） |
+| [`ecopaste.sh`](./ecopaste.sh) | 打开 EcoPaste 剪贴板历史面板 |
 | [`toggle-wechat.sh`](./toggle-wechat.sh) | 切换微信窗口：前台时关闭、后台时置顶、未运行时启动 |
 | [`toggle-qq.sh`](./toggle-qq.sh) | 切换 QQ 窗口（Wayland/GNOME），未运行时启动 |
+| [`toggle-vicinae.sh`](./toggle-vicinae.sh) | 切换 Vicinae 启动器：已打开则关闭，未打开则打开 |
 | [`fix-github-desktop.sh`](./fix-github-desktop.sh) | 修复 GitHub Desktop 因 Local Storage 损坏导致的启动卡死 |
-| [`desktop-pet.py`](./desktop-pet.py) | 桌面悬浮宠物（兼容 Hermes petdex 规范） |
-| [`virtual-monitor.py`](./virtual-monitor.py) | 虚拟显示器管理（DBus） |
-| [`svg-logo.py`](./svg-logo.py) | SVG → ANSI truecolor 字符画（给 nvim alpha dashboard 当 logo） |
 
-### AI / RAG
+### 备份 / 同步
 
 | 脚本 | 作用 |
 | --- | --- |
-| [`rag-ask.sh`](./rag-ask.sh) | 向自部署 AnythingLLM 知识库提问（`rag-ask.sh "问题" [workspace] [mode]`） |
-| [`rag-sync.sh`](./rag-sync.sh) | 同步 `~/Nextcloud/HKU` 讲义到 AnythingLLM HKU 工作区（增量幂等，hermes cron 每日调用，`-n` dry-run） |
-| [`vision-api.sh`](./vision-api.sh) | Hermes vision_analyze 后端切到 DashScope Qwen API |
-| [`vision-local.sh`](./vision-local.sh) | vision_analyze 后端切回本地 llama-server |
-| [`start-vision-server.sh`](./start-vision-server.sh) | 启动本地视觉模型服务（llama-server + Qwen3.5-9B-VL） |
-| [`zcode-peek.py`](./zcode-peek.py) | 查看 ZCode/GLM agent 实时在干什么（免截图） |
-| [`hermes-firecrawl-ua.patch`](./hermes-firecrawl-ua.patch) | Hermes Firecrawl 插件的 UA 补丁 |
-| [`sonic-run`](./sonic-run) | 让 Sonic Pi 执行代码（OSC 协议，无需 GUI） |
+| [`gogs-sync.sh`](./gogs-sync.sh) | 将 GitHub 仓库镜像同步到自部署 Gogs：已有 mirror 触发拉取更新，缺失的自动创建镜像仓库（私有仓库自动注入 GitHub Token 用于克隆） |
+
+`gogs-sync.sh` 在脚本同目录读取 `.env`（参考 `.gitignore`，勿提交）：
+
+| 变量 | 必填 | 说明 |
+| --- | --- | --- |
+| `GOGS_HOST` | ✓ | Gogs 主机地址（不带 `https://` 前缀） |
+| `GOGS_USER` | ✓ | Gogs 用户名（镜像创建在该用户名下） |
+| `GOGS_TOKEN` | ✓ | Gogs 访问令牌 |
+| `GITHUB_TOKEN` | ✓ | GitHub token，克隆私有仓库用 |
+| `GOGS_UA` | | 请求 User-Agent，默认 `cf-pass-gogs-sync/1.0` |
+| `SKIP_FORKS` | | `true` 时跳过 fork 仓库 |
+| `SKIP_ARCHIVED` | | `true` 时跳过已归档仓库 |
+| `SKIP_MIRRORED` | | `true` 时不触发已有仓库的拉取（Gogs 本会定期自动拉取 mirror），只创建缺失的仓库 |
+
+**服务器备份脚本**（仓库副本在 [`server/`](./server/)）：
+
+| 脚本 | 作用 |
+| --- | --- |
+| [`server/backup.sh`](./server/backup.sh) | 目录备份：`backup.sh <目录>` 将目录打包为 `backup-日期-目录名.zip`，经 rclone 上传到 Cloudflare R2，并清理云端/本地超过保留期的旧备份；由 cron 每日凌晨调用，备份 sealdice、memos、vaultwarden、uptime-kuma |
+| [`server/backup_hermes.sh`](./server/backup_hermes.sh) | 同 backup.sh 的固定目录版本，备份 `~/.hermes` 配置 |
+| [`server/backup_config.sh`](./server/backup_config.sh) | 上述脚本的共享配置：本地备份目录 `/opt/backups`、rclone 远程名 `cf-r2`、R2 桶 `ycy-backup`、保留 7 天、日志 `/opt/backup-log.txt` |
 
 ### 杂项
 
 | 脚本 | 作用 |
 | --- | --- |
-| [`install-lumina-aur.sh`](./install-lumina-aur.sh) | AUR 推送被禁期间，从 GitHub Releases 手动安装 lumina-terminal |
-| [`vk-probe-task.md`](./vk-probe-task.md) | Vulkan Layer 抓帧探针的任务说明 |
+| [`svg-logo.py`](./svg-logo.py) | SVG → ANSI truecolor 字符画（给 nvim alpha dashboard 当 logo） |
 
 ## 依赖
 
-按脚本各自需要：`1Password`、`Flameshot`、`Snipaste`、`wmctrl`、`xprop`、`busctl`、微信/QQ、`curl` + AnythingLLM API key（`~/.hermes/.env`）、`llama-server` 等。
+按脚本各自需要：`1Password`、`Flameshot`、`Snipaste`、`EcoPaste`、微信/QQ、Vicinae、`wmctrl`、`xprop`、`busctl` 等；`gogs-sync.sh` 需要 `gh`（已登录）、`jq`、`curl`；ycy 服务器上的备份脚本需要 `zip`、`rclone`（已配置 Cloudflare R2）。
 
 ## 使用
 
