@@ -15,7 +15,6 @@
 | [`toggle-wechat.sh`](./toggle-wechat.sh) | 切换微信窗口：前台时关闭、后台时置顶、未运行时启动 |
 | [`toggle-qq.sh`](./toggle-qq.sh) | 切换 QQ 窗口（Wayland/GNOME），未运行时启动 |
 | [`toggle-vicinae.sh`](./toggle-vicinae.sh) | 切换 Vicinae 启动器：已打开则关闭，未打开则打开 |
-| [`fix-github-desktop.sh`](./fix-github-desktop.sh) | 修复 GitHub Desktop 因 Local Storage 损坏导致的启动卡死 |
 
 ### 备份 / 同步
 
