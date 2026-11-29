@@ -1,7 +1,8 @@
 #!/bin/bash
 # shellcheck disable=SC2154
 #
-# gogs-sync.sh — 将 GitHub 仓库镜像同步到 Gogs
+# gh-sync.sh — 将 GitHub 仓库镜像同步到 Forgejo(git.iewnfod.com)
+# Forgejo API 与 Gogs 同源兼容;变量名沿用 GOGS_* 以保持 .env 不变
 # 输出风格模仿 yay / makepkg（==> 箭头 + pacman 进度条）
 #
 set -euo pipefail
@@ -52,7 +53,7 @@ fi
 source .env
 
 # 可选变量默认值
-GOGS_UA="${GOGS_UA:-cf-pass-gogs-sync/1.0}"
+GOGS_UA="${GOGS_UA:-cf-pass-forgejo/1.0}"
 SKIP_FORKS="${SKIP_FORKS:-false}"
 SKIP_ARCHIVED="${SKIP_ARCHIVED:-false}"
 SKIP_MIRRORED="${SKIP_MIRRORED:-false}"
@@ -92,10 +93,10 @@ fi
 # ─────────────────────────── 配置回显 ───────────────────────────
 
 title "Configuration"
-printf '  %-16s %s\n' "Gogs Host" "$GOGS_HOST"
-printf '  %-16s %s\n' "Gogs User" "$GOGS_USER"
-printf '  %-16s %s\n' "Gogs User-Agent" "$GOGS_UA"
-printf '  %-16s %s\n' "Gogs Token" "${GREEN}provided${RESET}"
+printf '  %-16s %s\n' "Forgejo Host" "$GOGS_HOST"
+printf '  %-16s %s\n' "Forgejo User" "$GOGS_USER"
+printf '  %-16s %s\n' "User-Agent" "$GOGS_UA"
+printf '  %-16s %s\n' "Forgejo Token" "${GREEN}provided${RESET}"
 printf '  %-16s %s\n' "GitHub Token" "${GREEN}provided${RESET}"
 printf '  %-16s %s\n' "Skip Forks" "$SKIP_FORKS_B"
 printf '  %-16s %s\n' "Skip Archived" "$SKIP_ARCHIVED_B"
@@ -174,23 +175,34 @@ if [ "$sync_total" -eq 0 ]; then
     exit 0
 fi
 
-# ─────────────────────────── 获取 Gogs 信息 ───────────────────────────
+# ─────────────────────────── 获取 Forgejo 信息 ───────────────────────────
+# Forgejo /api/v1/user/repos 有分页(每页最多 50),需要翻页收集全量
 
-status "Fetching Gogs repositories..."
-if ! gogs_repos=$(get_gogs "/user/repos"); then
-    error "failed to fetch Gogs repositories ($req_error)"
-    exit 1
-fi
+status "Fetching Forgejo repositories..."
+gogs_repos="[]"
+repos_page=1
+while :; do
+    if ! page_json=$(get_gogs "/user/repos?limit=50&page=$repos_page"); then
+        error "failed to fetch Forgejo repositories (page $repos_page, $req_error)"
+        exit 1
+    fi
+    page_count=$(jq 'length' <<<"$page_json")
+    gogs_repos=$(jq -s 'add' <<<"$gogs_repos
+$page_json")
+    # 不足一整页说明已是最后一页
+    [ "$page_count" -lt 50 ] && break
+    repos_page=$((repos_page + 1))
+done
 gogs_repo_count=$(jq 'length' <<<"$gogs_repos")
 # 已有仓库名列表，用 -xF 固定字符串整行精确匹配（仓库名含 . 等字符时不会被当成正则）
 gogs_repo_names=$(jq -r '.[].name' <<<"$gogs_repos")
 # 其中真正的 mirror 仓库（mirror-sync 只对 mirror 有效，普通仓库调用会返回 404）
 gogs_mirror_names=$(jq -r '.[] | select(.mirror == true) | .name' <<<"$gogs_repos")
-info "$gogs_repo_count repositories already in Gogs"
+info "$gogs_repo_count repositories already in Forgejo"
 
-status "Fetching Gogs user info..."
+status "Fetching Forgejo user info..."
 if ! gogs_user_info=$(get_gogs "/user"); then
-    error "failed to fetch Gogs user info ($req_error)"
+    error "failed to fetch Forgejo user info ($req_error)"
     exit 1
 fi
 # uid 只用于创建镜像的 payload，不显示（隐私信息）
@@ -234,25 +246,38 @@ while IFS= read -r repo; do
         bar_skip
         skipped=$((skipped + 1))
     else
-        # 不存在：创建镜像。私有仓库需要注入 GitHub Token 用于克隆
+        # 不存在：创建镜像。Forgejo 不允许 clone_addr 内嵌凭证，
+        # 私有仓库的 GitHub Token 必须放在独立的 auth_token 字段
         printf '%s ->%s (%*d/%d) %-32s ' "$BOLD" "$RESET" "${#sync_total}" "$i" "$sync_total" "creating $repo_name"
-        if [ "$is_private" = "true" ]; then
-            clone_url="https://${GITHUB_TOKEN}@github.com/${repo_full}.git"
-        else
-            clone_url="https://github.com/${repo_full}.git"
-        fi
+        clone_url="https://github.com/${repo_full}.git"
 
-        payload=$(jq -n \
-            --arg clone_addr "$clone_url" \
-            --arg uid "$gogs_uid" \
-            --arg repo_name "$repo_name" \
-            '{
-                clone_addr: $clone_addr,
-                uid: ($uid | tonumber),
-                repo_name: $repo_name,
-                mirror: true,
-                private: true
-            }')
+        if [ "$is_private" = "true" ]; then
+            payload=$(jq -n \
+                --arg clone_addr "$clone_url" \
+                --arg auth_token "$GITHUB_TOKEN" \
+                --arg uid "$gogs_uid" \
+                --arg repo_name "$repo_name" \
+                '{
+                    clone_addr: $clone_addr,
+                    auth_token: $auth_token,
+                    uid: ($uid | tonumber),
+                    repo_name: $repo_name,
+                    mirror: true,
+                    private: true
+                }')
+        else
+            payload=$(jq -n \
+                --arg clone_addr "$clone_url" \
+                --arg uid "$gogs_uid" \
+                --arg repo_name "$repo_name" \
+                '{
+                    clone_addr: $clone_addr,
+                    uid: ($uid | tonumber),
+                    repo_name: $repo_name,
+                    mirror: true,
+                    private: true
+                }')
+        fi
 
         if post_gogs "/repos/migrate" "$payload" >/dev/null; then
             bar_ok

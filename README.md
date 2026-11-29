@@ -21,20 +21,20 @@
 
 | 脚本 | 作用 |
 | --- | --- |
-| [`gogs-sync.sh`](./gogs-sync.sh) | 将 GitHub 仓库镜像同步到自部署 Gogs：已有 mirror 触发拉取更新，缺失的自动创建镜像仓库（私有仓库自动注入 GitHub Token 用于克隆） |
+| [`gh-sync.sh`](./gh-sync.sh) | 将 GitHub 仓库镜像同步到自部署 Forgejo：已有 mirror 触发拉取更新，缺失的自动创建镜像仓库（私有仓库通过独立的 `auth_token` 字段传入 GitHub Token 用于克隆） |
 
-`gogs-sync.sh` 在脚本同目录读取 `.env`（参考 `.gitignore`，勿提交）：
+`gh-sync.sh` 在脚本同目录读取 `.env`（参考 `.gitignore`，勿提交）；Forgejo API 与 Gogs 同源兼容，变量名沿用 `GOGS_*` 前缀：
 
 | 变量 | 必填 | 说明 |
 | --- | --- | --- |
-| `GOGS_HOST` | ✓ | Gogs 主机地址（不带 `https://` 前缀） |
-| `GOGS_USER` | ✓ | Gogs 用户名（镜像创建在该用户名下） |
-| `GOGS_TOKEN` | ✓ | Gogs 访问令牌 |
+| `GOGS_HOST` | ✓ | Forgejo 主机地址（带不带 `https://` 前缀均可，脚本会自动归一化） |
+| `GOGS_USER` | ✓ | Forgejo 用户名（镜像创建在该用户名下） |
+| `GOGS_TOKEN` | ✓ | Forgejo 访问令牌 |
 | `GITHUB_TOKEN` | ✓ | GitHub token，克隆私有仓库用 |
-| `GOGS_UA` | | 请求 User-Agent，默认 `cf-pass-gogs-sync/1.0` |
+| `GOGS_UA` | | 请求 User-Agent，默认 `cf-pass-forgejo/1.0` |
 | `SKIP_FORKS` | | `true` 时跳过 fork 仓库 |
 | `SKIP_ARCHIVED` | | `true` 时跳过已归档仓库 |
-| `SKIP_MIRRORED` | | `true` 时不触发已有仓库的拉取（Gogs 本会定期自动拉取 mirror），只创建缺失的仓库 |
+| `SKIP_MIRRORED` | | `true` 时不触发已有仓库的拉取（Forgejo 本会定期自动拉取 mirror），只创建缺失的仓库 |
 
 **服务器备份脚本**（仓库副本在 [`server/`](./server/)）：
 
@@ -52,7 +52,7 @@
 
 ## 依赖
 
-按脚本各自需要：`1Password`、`Flameshot`、`Snipaste`、`EcoPaste`、微信/QQ、Vicinae、`wmctrl`、`xprop`、`busctl` 等；`gogs-sync.sh` 需要 `gh`（已登录）、`jq`、`curl`；ycy 服务器上的备份脚本需要 `zip`、`rclone`（已配置 Cloudflare R2）。
+按脚本各自需要：`1Password`、`Flameshot`、`Snipaste`、`EcoPaste`、微信/QQ、Vicinae、`wmctrl`、`xprop`、`busctl` 等；`gh-sync.sh` 需要 `gh`（已登录）、`jq`、`curl`；ycy 服务器上的备份脚本需要 `zip`、`rclone`（已配置 Cloudflare R2）。
 
 ## 使用
 
