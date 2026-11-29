@@ -15,6 +15,7 @@
 | [`toggle-wechat.sh`](./toggle-wechat.sh) | 切换微信窗口：前台时关闭、后台时置顶、未运行时启动 |
 | [`toggle-qq.sh`](./toggle-qq.sh) | 切换 QQ 窗口（Wayland/GNOME），未运行时启动 |
 | [`toggle-vicinae.sh`](./toggle-vicinae.sh) | 切换 Vicinae 启动器：已打开则关闭，未打开则打开 |
+| [`wechat-rime-restart.sh`](./wechat-rime-restart.sh) | Rime 重新部署后自动重启微信（微信连不上 ibus-rime，需重启才能恢复输入法）；由 systemd --user path 单元监测 `~/.config/ibus/rime/build` 目录变化触发，无需手动运行 |
 
 ### 备份 / 同步
 
@@ -47,11 +48,12 @@
 
 | 脚本 | 作用 |
 | --- | --- |
+| [`load-env.sh`](./load-env.sh) / [`load-env.fish`](./load-env.fish) | 把当前目录（或指定目录）下 `.env` / `.env.local` 中的变量导入当前终端（`.env.local` 优先级更高）；支持 `export` 前缀、单/双引号、`$var` 展开与行内注释，非法行跳过并提示。**须 `source` 运行**：`source ./load-env.sh [目录]`，`.fish` 为 fish 版 |
 | [`svg-logo.py`](./svg-logo.py) | SVG → ANSI truecolor 字符画（给 nvim alpha dashboard 当 logo） |
 
 ## 依赖
 
-按脚本各自需要：`1Password`、`Flameshot`、`Snipaste`、`EcoPaste`、微信/QQ、Vicinae、`wmctrl`、`xprop`、`busctl` 等；`gh-sync.sh` 需要 `gh`（已登录）、`jq`、`curl`；ycy 服务器上的备份脚本需要 `zip`、`rclone`（已配置 Cloudflare R2）。
+按脚本各自需要：`1Password`、`Flameshot`、`Snipaste`、`EcoPaste`、微信/QQ、Vicinae、`wmctrl`、`xprop`、`busctl` 等；`gh-sync.sh` 需要 `gh`（已登录）、`jq`、`curl`；`wechat-rime-restart.sh` 需要 `systemd`、`notify-send`（libnotify）；ycy 服务器上的备份脚本需要 `zip`、`rclone`（已配置 Cloudflare R2）。
 
 ## 使用
 
