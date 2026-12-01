@@ -35,6 +35,9 @@
 | `SKIP_FORKS` | | `true` 时跳过 fork 仓库 |
 | `SKIP_ARCHIVED` | | `true` 时跳过已归档仓库 |
 | `SKIP_MIRRORED` | | `true` 时不触发已有仓库的拉取（Forgejo 本会定期自动拉取 mirror），只创建缺失的仓库 |
+| `EXCLUDE_REPOS` | | 不同步的仓库，逗号 / 空格 / 分号分隔，可写 `owner/repo` 或只写 `repo`（精确匹配、区分大小写），例：`EXCLUDE_REPOS="owner/big-data, legacy-repo"` |
+
+可选变量也可以不写进 `.env`，运行时直接传入：`EXCLUDE_REPOS="dot.repo" ./gh-sync.sh`（`.env` 中已定义的以 `.env` 为准）。
 
 **服务器备份脚本**（仓库副本在 [`server/`](./server/)）：
 

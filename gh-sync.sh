@@ -57,6 +57,14 @@ GOGS_UA="${GOGS_UA:-cf-pass-forgejo/1.0}"
 SKIP_FORKS="${SKIP_FORKS:-false}"
 SKIP_ARCHIVED="${SKIP_ARCHIVED:-false}"
 SKIP_MIRRORED="${SKIP_MIRRORED:-false}"
+# EXCLUDE_REPOS: 不同步的仓库，逗号/空格/分号分隔，可写 owner/repo 或只写 repo
+# 例: EXCLUDE_REPOS="owner/big-data, legacy-repo"
+EXCLUDE_REPOS="${EXCLUDE_REPOS:-}"
+
+# 分隔符统一成换行后转成 jq 数组，供下面 jq 过滤时精确匹配
+# （split+map 本身已返回数组，外面不能再包 []，否则会变成双重数组）
+exclude_json=$(jq -cn --arg raw "$EXCLUDE_REPOS" \
+    '$raw | gsub("[,;[:space:]]+"; "\n") | split("\n") | map(select(length > 0))')
 
 # 归一化：去掉 GOGS_HOST 误带的协议前缀和末尾斜杠，避免拼出非法 URL
 GOGS_HOST="${GOGS_HOST#http://}"
@@ -101,6 +109,7 @@ printf '  %-16s %s\n' "GitHub Token" "${GREEN}provided${RESET}"
 printf '  %-16s %s\n' "Skip Forks" "$SKIP_FORKS_B"
 printf '  %-16s %s\n' "Skip Archived" "$SKIP_ARCHIVED_B"
 printf '  %-16s %s\n' "Skip Mirrored" "$SKIP_MIRRORED_B"
+printf '  %-16s %s\n' "Exclude Repos" "$(jq -r 'if length == 0 then "none" else join(", ") end' <<<"$exclude_json")"
 echo
 
 # ─────────────────────────── Gogs API 请求 ───────────────────────────
@@ -159,15 +168,20 @@ if ! gh_repos_raw=$(gh repo list --limit 9999 --json nameWithOwner,isPrivate,isF
 fi
 total_count=$(jq 'length' <<<"$gh_repos_raw")
 
-# 按 SKIP_FORKS / SKIP_ARCHIVED 过滤
-gh_repos=$(jq -c --argjson skipF "$SKIP_FORKS_B" --argjson skipA "$SKIP_ARCHIVED_B" \
-    '[.[] | select(((.isFork and $skipF) or (.isArchived and $skipA)) | not)]' <<<"$gh_repos_raw")
+# 按 SKIP_FORKS / SKIP_ARCHIVED / EXCLUDE_REPOS 过滤
+# 排除项精确匹配 nameWithOwner(owner/repo) 或去掉 owner 前缀后的短名(同循环里的 repo_name)
+gh_repos=$(jq -c --argjson skipF "$SKIP_FORKS_B" --argjson skipA "$SKIP_ARCHIVED_B" --argjson excl "$exclude_json" \
+    '[.[] | . as $r
+      | ($r.nameWithOwner | split("/")[1]) as $n
+      | select((($r.isFork and $skipF)
+                or ($r.isArchived and $skipA)
+                or any($excl[]; . == $r.nameWithOwner or . == $n)) | not)]' <<<"$gh_repos_raw")
 sync_total=$(jq 'length' <<<"$gh_repos")
 skipped_count=$((total_count - sync_total))
 
 info "$total_count repositories found, $sync_total to sync"
 if [ "$skipped_count" -gt 0 ]; then
-    info "$skipped_count skipped (forks/archived)"
+    info "$skipped_count skipped"
 fi
 
 if [ "$sync_total" -eq 0 ]; then
